@@ -3,6 +3,7 @@ package ethereum
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -193,6 +194,27 @@ func RPCGetTransactionByHash(rpc, hash string) (*RPCTransaction, error) {
 	}
 	b.BlockHeight = blockHeight
 	return &b, err
+}
+
+var ErrTransactionUnconfirmed = errors.New("transaction not confirmed in a block")
+
+// RPCGetTransactionBlockHeight returns the block height of a confirmed transaction.
+func RPCGetTransactionBlockHeight(rpc, hash string) (uint64, error) {
+	res, err := callEthereumRPCUntilSufficient(rpc, "eth_getTransactionByHash", []any{hash})
+	if err != nil {
+		return 0, err
+	}
+	var tx *RPCTransaction
+	if err := json.Unmarshal(res, &tx); err != nil {
+		return 0, err
+	}
+	if tx == nil || tx.Hash == "" {
+		return 0, fmt.Errorf("ethereum transaction %s not found", hash)
+	}
+	if tx.BlockNumber == "" {
+		return 0, fmt.Errorf("%w: ethereum transaction %s", ErrTransactionUnconfirmed, hash)
+	}
+	return ethereumNumberToUint64(tx.BlockNumber)
 }
 
 func RPCDebugTraceTransactionByHash(rpc, hash string) (*RPCTransactionCallTrace, error) {

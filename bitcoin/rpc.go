@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -157,6 +158,30 @@ func RPCGetTransaction(chain byte, rpc, hash string) (*RPCTransaction, error) {
 	}
 	fixLitecoinLegacyScriptPubKeyRPC(chain, &tx)
 	return &tx, err
+}
+
+var ErrTransactionUnconfirmed = errors.New("transaction not confirmed in a block")
+
+// RPCGetTransactionBlockHeight returns the block height of a confirmed transaction.
+func RPCGetTransactionBlockHeight(chain byte, rpc, hash string) (uint64, error) {
+	tx, err := RPCGetTransaction(chain, rpc, hash)
+	if err != nil {
+		return 0, err
+	}
+	if tx == nil || tx.TxId == "" {
+		return 0, fmt.Errorf("bitcoin transaction %s not found", hash)
+	}
+	if tx.BlockHash == "" {
+		return 0, fmt.Errorf("%w: bitcoin transaction %s", ErrTransactionUnconfirmed, hash)
+	}
+	block, err := RPCGetBlock(rpc, tx.BlockHash)
+	if err != nil {
+		return 0, err
+	}
+	if block == nil {
+		return 0, fmt.Errorf("bitcoin block %s not found", tx.BlockHash)
+	}
+	return block.Height, nil
 }
 
 func RPCGetRawMempool(chain byte, rpc string) ([]*RPCTransaction, error) {

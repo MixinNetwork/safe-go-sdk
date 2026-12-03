@@ -24,7 +24,7 @@ func TestChainRPC(t *testing.T) {
 			return
 		}
 		writeJSON(t, w, []*Chain{
-			{ID: "bitcoin", Chain: 1, Head: &Head{Height: 100}},
+			{ID: "bitcoin", Chain: 1, Head: &Head{Height: 100}, Deposit: &ChainDeposit{Checkpoint: 99}},
 			{ID: "litecoin", Chain: 5, Sender: "observer"},
 		})
 	})
@@ -34,7 +34,18 @@ func TestChainRPC(t *testing.T) {
 	require.Len(t, chains, 2)
 	assert.Equal(t, int64(1), chains[0].Chain)
 	assert.Equal(t, uint64(100), chains[0].Head.Height)
+	require.NotNil(t, chains[0].Deposit)
+	assert.Equal(t, int64(99), chains[0].Deposit.Checkpoint)
 	assert.Equal(t, int64(5), chains[1].Chain)
+	assert.Nil(t, chains[1].Deposit)
+
+	chain, err := ReadChain(context.Background(), 1)
+	require.NoError(t, err)
+	require.NotNil(t, chain.Deposit)
+	assert.Equal(t, int64(99), chain.Deposit.Checkpoint)
+
+	_, err = ReadChain(context.Background(), 99)
+	assert.EqualError(t, err, "safe network chain 99 not found")
 
 	malformed = true
 	_, err = ReadChains(context.Background())

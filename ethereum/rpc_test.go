@@ -114,6 +114,10 @@ func TestEthereumRPCMethods(t *testing.T) {
 	assert.Equal(t, uint64(42), tx.BlockHeight)
 	assert.Equal(t, "0xblock", tx.BlockHash)
 
+	txHeight, err := RPCGetTransactionBlockHeight(server.URL, "0xtx")
+	require.NoError(t, err)
+	assert.Equal(t, uint64(42), txHeight)
+
 	balance, err := RPCGetAddressBalance(server.URL, "0xtx", testDestination)
 	require.NoError(t, err)
 	assert.Equal(t, big.NewInt(255), balance)
@@ -195,5 +199,30 @@ func TestEthereumRPCErrors(t *testing.T) {
 			assert.ErrorContains(t, err, "invalid hex")
 			server.Close()
 		}
+	})
+
+	t.Run("transaction block height states", func(t *testing.T) {
+		server := ethereumRPCServer(t, func(request ethereumRPCRequest) (any, any) {
+			switch request.Params[0].(string) {
+			case "0xpending":
+				return map[string]any{"hash": "0xpending", "blockNumber": nil}, nil
+			case "0xmissing":
+				return nil, nil
+			default:
+				return map[string]any{"hash": "0xmined", "blockNumber": "0x2a"}, nil
+			}
+		})
+		defer server.Close()
+
+		height, err := RPCGetTransactionBlockHeight(server.URL, "0xpending")
+		require.ErrorIs(t, err, ErrTransactionUnconfirmed)
+		assert.Equal(t, uint64(0), height)
+
+		height, err = RPCGetTransactionBlockHeight(server.URL, "0xmined")
+		require.NoError(t, err)
+		assert.Equal(t, uint64(42), height)
+
+		_, err = RPCGetTransactionBlockHeight(server.URL, "0xmissing")
+		assert.EqualError(t, err, "ethereum transaction 0xmissing not found")
 	})
 }

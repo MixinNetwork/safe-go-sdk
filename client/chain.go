@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"time"
 )
 
@@ -37,13 +38,18 @@ type ChainParams struct {
 	Transaction ChainTransactionParams `json:"transaction"`
 }
 
+type ChainDeposit struct {
+	Checkpoint int64 `json:"checkpoint"`
+}
+
 type Chain struct {
-	ID         string      `json:"id"`
-	Chain      int64       `json:"chain"`
-	Head       *Head       `json:"head"`
-	Params     ChainParams `json:"params"`
-	Accountant Accountant  `json:"accountant,omitempty"` // For bitcoin, litecoin
-	Sender     string      `json:"sender,omitempty"`     // For evm chains
+	ID         string        `json:"id"`
+	Chain      int64         `json:"chain"`
+	Head       *Head         `json:"head"`
+	Deposit    *ChainDeposit `json:"deposit,omitempty"`
+	Params     ChainParams   `json:"params"`
+	Accountant Accountant    `json:"accountant,omitempty"` // For bitcoin, litecoin
+	Sender     string        `json:"sender,omitempty"`     // For evm chains
 }
 
 func ReadChains(ctx context.Context) ([]*Chain, error) {
@@ -58,4 +64,17 @@ func ReadChains(ctx context.Context) ([]*Chain, error) {
 		return nil, err
 	}
 	return body, nil
+}
+
+func ReadChain(ctx context.Context, chainID int64) (*Chain, error) {
+	chains, err := ReadChains(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, chain := range chains {
+		if chain.Chain == chainID {
+			return chain, nil
+		}
+	}
+	return nil, fmt.Errorf("safe network chain %d not found", chainID)
 }

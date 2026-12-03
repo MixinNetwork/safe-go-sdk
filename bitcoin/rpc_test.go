@@ -138,6 +138,44 @@ func TestBitcoinRPCMethods(t *testing.T) {
 	assert.Equal(t, "modern-address", sender)
 }
 
+func TestRPCGetTransactionBlockHeight(t *testing.T) {
+	server := bitcoinRPCServer(t, func(request bitcoinRPCRequest) (any, any) {
+		switch request.Method {
+		case "getrawtransaction":
+			id := request.Params[0].(string)
+			switch id {
+			case "mempool":
+				return map[string]any{"txid": id}, nil
+			case "mined":
+				return map[string]any{"txid": id, "blockhash": "block-hash"}, nil
+			case "empty":
+				return map[string]any{}, nil
+			default:
+				return nil, map[string]any{"code": -5, "message": "not found"}
+			}
+		case "getblock":
+			return map[string]any{"hash": "block-hash", "height": 321}, nil
+		default:
+			return nil, map[string]any{"message": "unexpected"}
+		}
+	})
+	defer server.Close()
+
+	height, err := RPCGetTransactionBlockHeight(ChainBitcoin, server.URL, "mempool")
+	require.ErrorIs(t, err, ErrTransactionUnconfirmed)
+	assert.Equal(t, uint64(0), height)
+
+	height, err = RPCGetTransactionBlockHeight(ChainBitcoin, server.URL, "mined")
+	require.NoError(t, err)
+	assert.Equal(t, uint64(321), height)
+
+	_, err = RPCGetTransactionBlockHeight(ChainBitcoin, server.URL, "empty")
+	assert.EqualError(t, err, "bitcoin transaction empty not found")
+
+	_, err = RPCGetTransactionBlockHeight(ChainBitcoin, server.URL, "missing")
+	assert.ErrorContains(t, err, "not found")
+}
+
 func TestRPCGetTransactionOutput(t *testing.T) {
 	address, script := witnessAddress(t, ChainBitcoin, 0x33)
 	msgTx := wire.NewMsgTx(2)
