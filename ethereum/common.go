@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/MixinNetwork/go-safe-sdk/ethereum/abi"
+	"github.com/ethereum/go-ethereum/accounts"
 	ga "github.com/ethereum/go-ethereum/accounts/abi"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
@@ -161,8 +162,7 @@ func HashMessageForSignature(msg string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	hash := crypto.Keccak256Hash([]byte(fmt.Sprintf("\x19Ethereum Signed Message:\n%d%s", len(b), b)))
-	return hash.Bytes(), nil
+	return accounts.TextHash(b), nil
 }
 
 func ParseAmount(amount string, decimals int32) *big.Int {

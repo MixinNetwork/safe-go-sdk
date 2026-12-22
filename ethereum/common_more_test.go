@@ -160,3 +160,31 @@ func TestEthereumMessageSignatures(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, crypto.PubkeyToAddress(private.PublicKey), *address)
 }
+
+func TestVerifyMessageSignatureWithV(t *testing.T) {
+	key, err := crypto.HexToECDSA(testPrivateKey)
+	require.NoError(t, err)
+	public := hex.EncodeToString(crypto.CompressPubkey(&key.PublicKey))
+	for _, msg := range [][]byte{[]byte("safe message"), bytes.Repeat([]byte{1}, 32)} {
+		hash, err := HashMessageForSignature(hex.EncodeToString(msg))
+		require.NoError(t, err)
+		sig, err := crypto.Sign(hash, key)
+		require.NoError(t, err)
+		sig = ProcessSignature(sig)
+		for _, v := range []byte{0, 1, 27, 28, 31, 32, 255} {
+			variant := bytes.Clone(sig)
+			variant[64] = v
+			require.NoError(t, VerifyMessageSignature(public, msg, variant))
+			err = VerifyMessageSignatureWithV(public, msg, variant)
+			if v == sig[64] {
+				require.NoError(t, err)
+			} else {
+				require.Error(t, err, "V=%d", v)
+			}
+			require.Equal(t, v, variant[64])
+		}
+		require.Error(t, VerifyMessageSignatureWithV(public, msg, sig[:64]))
+		require.Error(t, VerifyMessageSignatureWithV(public, msg, append(sig, 0)))
+		require.Error(t, VerifyMessageSignatureWithV(public, []byte("other"), sig))
+	}
+}

@@ -1,6 +1,7 @@
 package ethereum
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/MixinNetwork/go-safe-sdk/ethereum/abi"
 	"github.com/btcsuite/btcd/btcutil/v2/hdkeychain"
+	"github.com/ethereum/go-ethereum/accounts"
 	"github.com/ethereum/go-ethereum/accounts/abi/bind"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
@@ -123,17 +125,24 @@ func VerifyHolderKey(public string) error {
 	return err
 }
 
+// VerifyMessageSignature verifies R and S for off-chain messages, ignoring V.
 func VerifyMessageSignature(public string, msg, sig []byte) error {
-	hash, err := HashMessageForSignature(hex.EncodeToString(msg))
-	if err != nil {
-		return err
-	}
-	return VerifyHashSignature(public, hash, sig)
+	return verifyHashSignature(public, accounts.TextHash(msg), sig, false)
 }
 
-// VerifyHashSignature verifies R and S in a 65-byte signature. Callers must
-// check the recovery byte separately for signatures used in Safe transactions.
+// VerifyMessageSignatureWithV also checks that V is 31 or 32 and recovers
+// the expected compressed public key. Pass the Safe transaction message
+// before applying the Ethereum signed message prefix.
+func VerifyMessageSignatureWithV(public string, msg, sig []byte) error {
+	return verifyHashSignature(public, accounts.TextHash(msg), sig, true)
+}
+
+// VerifyHashSignature verifies R and S in a 65-byte signature, ignoring V.
 func VerifyHashSignature(public string, hash, sig []byte) error {
+	return verifyHashSignature(public, hash, sig, false)
+}
+
+func verifyHashSignature(public string, hash, sig []byte, checkV bool) error {
 	if len(sig) != 65 {
 		return fmt.Errorf("invalid signature length %d", len(sig))
 	}
@@ -143,6 +152,23 @@ func VerifyHashSignature(public string, hash, sig []byte) error {
 	}
 	if !crypto.VerifySignature(pub, hash, sig[:64]) {
 		return fmt.Errorf("invalid ethereum signature")
+	}
+	if !checkV {
+		return nil
+	}
+	if sig[64] != 31 && sig[64] != 32 {
+		return fmt.Errorf("invalid ethereum signature recovery id %d", sig[64])
+	}
+
+	// Keep the original Safe signature intact for submission to the contract.
+	recoverySig := bytes.Clone(sig)
+	recoverySig[64] -= 31
+	recovered, err := crypto.SigToPub(hash, recoverySig)
+	if err != nil {
+		return fmt.Errorf("recover ethereum signature: %w", err)
+	}
+	if !bytes.Equal(crypto.CompressPubkey(recovered), pub) {
+		return fmt.Errorf("ethereum signature recovery id does not match signer")
 	}
 	return nil
 }
