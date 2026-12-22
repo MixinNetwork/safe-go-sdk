@@ -4,7 +4,9 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"time"
 
+	"github.com/MixinNetwork/go-safe-sdk/ethereum"
 	"github.com/MixinNetwork/go-safe-sdk/types"
 	"github.com/gofrs/uuid/v5"
 )
@@ -57,9 +59,6 @@ func ProposeAccount(operationId, publicKey string, owners []string, threshold, c
 	case SafeChainEthereum:
 		action = ActionEthereumSafeProposeAccount
 		curve = CurveSecp256k1ECDSAEthereum
-	case SafeChainMVM:
-		action = ActionEthereumSafeProposeAccount
-		curve = CurveSecp256k1ECDSAMVM
 	case SafeChainPolygon:
 		action = ActionEthereumSafeProposeAccount
 		curve = CurveSecp256k1ECDSAPolygon
@@ -74,9 +73,16 @@ func ProposeAccount(operationId, publicKey string, owners []string, threshold, c
 		Public: publicKey,
 	}
 
-	timelock := binary.BigEndian.AppendUint16(nil, timeLock)
-	total := byte(len(owners))
-	extra := append(timelock, threshold, total)
+	var extra []byte
+	if action == ActionEthereumSafeProposeAccount {
+		lock := time.Duration(timeLock) * time.Hour
+		if lock < ethereum.TimeLockMinimum || lock > ethereum.TimeLockMaximum {
+			return nil, fmt.Errorf("invalid EVM timelock: %d hours", timeLock)
+		}
+		extra = []byte(ethereum.SafeAccountPrefix)
+	}
+	extra = binary.BigEndian.AppendUint16(extra, timeLock)
+	extra = append(extra, threshold, byte(len(owners)))
 	for _, o := range owners {
 		uid, err := uuid.FromString(o)
 		if err != nil {

@@ -3,6 +3,7 @@ package ethereum
 import (
 	"bytes"
 	"encoding/hex"
+	"fmt"
 	"math/big"
 	"strings"
 	"testing"
@@ -94,6 +95,38 @@ func TestEthereumAddressesAndKeys(t *testing.T) {
 	decompressed, err := crypto.DecompressPubkey(ecPublic.SerializeCompressed())
 	require.NoError(t, err)
 	assert.Equal(t, crypto.PubkeyToAddress(*decompressed), *extendedAddress)
+}
+
+func TestPredictSafeAddress(t *testing.T) {
+	var keys [3]string
+	for i := range keys {
+		key, err := crypto.HexToECDSA(fmt.Sprintf("%064x", i+1))
+		require.NoError(t, err)
+		keys[i] = hex.EncodeToString(crypto.CompressPubkey(&key.PublicKey))
+	}
+	// Same fixture as Safe's TestAtomicSetupEncodingAndPrediction.
+	address, err := PredictSafeAddress(keys[0], keys[1], keys[2], 24)
+	require.NoError(t, err)
+	require.Equal(t, "0x699D99b0167BE09aE39D7A214Fbae1C6eea108e9", address)
+	swapped, err := PredictSafeAddress(keys[1], keys[0], keys[2], 24)
+	require.NoError(t, err)
+	require.Equal(t, address, swapped)
+	otherObserver, err := PredictSafeAddress(keys[0], keys[2], keys[1], 24)
+	require.NoError(t, err)
+	require.NotEqual(t, address, otherObserver)
+	for _, hours := range []uint16{1, 8760} {
+		other, err := PredictSafeAddress(keys[0], keys[1], keys[2], hours)
+		require.NoError(t, err)
+		require.NotEqual(t, address, other)
+	}
+	for _, hours := range []uint16{0, 8761} {
+		_, err = PredictSafeAddress(keys[0], keys[1], keys[2], hours)
+		require.Error(t, err)
+	}
+	_, err = PredictSafeAddress(keys[0], keys[0], keys[2], 24)
+	require.Error(t, err)
+	_, err = PredictSafeAddress(keys[0], keys[1], "invalid", 24)
+	require.Error(t, err)
 }
 
 func TestEthereumMessageSignatures(t *testing.T) {

@@ -34,23 +34,31 @@ func TestProposalsAcrossSupportedChains(t *testing.T) {
 		{name: "bitcoin", chain: SafeChainBitcoin, accountAction: ActionBitcoinSafeProposeAccount, txAction: ActionBitcoinSafeProposeTransaction, curve: CurveSecp256k1ECDSABitcoin},
 		{name: "litecoin", chain: SafeChainLitecoin, accountAction: ActionBitcoinSafeProposeAccount, txAction: ActionBitcoinSafeProposeTransaction, curve: CurveSecp256k1ECDSALitecoin},
 		{name: "ethereum", chain: SafeChainEthereum, accountAction: ActionEthereumSafeProposeAccount, txAction: ActionEthereumSafeProposeTransaction, curve: CurveSecp256k1ECDSAEthereum},
-		{name: "mvm", chain: SafeChainMVM, accountAction: ActionEthereumSafeProposeAccount, txAction: ActionEthereumSafeProposeTransaction, curve: CurveSecp256k1ECDSAMVM},
+		{name: "mvm", chain: SafeChainMVM, txAction: ActionEthereumSafeProposeTransaction, curve: CurveSecp256k1ECDSAMVM},
 		{name: "polygon", chain: SafeChainPolygon, accountAction: ActionEthereumSafeProposeAccount, txAction: ActionEthereumSafeProposeTransaction, curve: CurveSecp256k1ECDSAPolygon},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			account, err := ProposeAccount(operationID, public, []string{ownerOne, ownerTwo}, 2, tt.chain, 24)
-			require.NoError(t, err)
-			assert.Equal(t, tt.accountAction, account.Type)
-			assert.Equal(t, tt.curve, account.Curve)
-			assert.Equal(t, operationID, account.Id)
-			assert.Equal(t, public, account.Public)
-			require.Len(t, account.Extra, 4+32)
-			assert.Equal(t, uint16(24), binary.BigEndian.Uint16(account.Extra[:2]))
-			assert.Equal(t, byte(2), account.Extra[2])
-			assert.Equal(t, byte(2), account.Extra[3])
-			assert.Equal(t, uuid.Must(uuid.FromString(ownerOne)).Bytes(), account.Extra[4:20])
+			if tt.chain == SafeChainMVM {
+				require.Error(t, err)
+				require.Nil(t, account)
+			} else {
+				require.NoError(t, err)
+				assert.Equal(t, tt.accountAction, account.Type)
+				assert.Equal(t, tt.curve, account.Curve)
+				assert.Equal(t, operationID, account.Id)
+				assert.Equal(t, public, account.Public)
+				var expected []byte
+				if tt.accountAction == ActionEthereumSafeProposeAccount {
+					expected = []byte("MSA")
+				}
+				expected = append(expected, 0, 24, 2, 2)
+				expected = append(expected, uuid.Must(uuid.FromString(ownerOne)).Bytes()...)
+				expected = append(expected, uuid.Must(uuid.FromString(ownerTwo)).Bytes()...)
+				assert.Equal(t, expected, account.Extra)
+			}
 
 			transaction, err := ProposeTransaction(operationID, public, TransactionTypeNormal, head, destination, tt.chain)
 			require.NoError(t, err)
@@ -105,6 +113,10 @@ func TestProposalValidation(t *testing.T) {
 	assert.EqualError(t, err, "invalid chain: 99")
 	_, err = ProposeAccount(id, public, []string{"invalid"}, 1, SafeChainBitcoin, 1)
 	assert.EqualError(t, err, "invalid uuid invalid")
+	for _, hours := range []uint16{0, 8761} {
+		_, err = ProposeAccount(id, public, []string{validUUID}, 1, SafeChainPolygon, hours)
+		require.Error(t, err)
+	}
 
 	_, err = ProposeTransaction(id, public, 0, validUUID, destination, 99)
 	assert.EqualError(t, err, "invalid chain: 99")

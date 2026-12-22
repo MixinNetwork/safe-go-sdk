@@ -123,6 +123,8 @@ func CreateMultiSendTransaction(ctx context.Context, chainID int64, id, safeAddr
 	return tx, nil
 }
 
+// Deprecated: Atomic Safe accounts enable the Guard during deployment.
+// Use GetAccountApprovalHash for the holder's off-chain approval.
 func CreateEnableGuardTransaction(ctx context.Context, chainID int64, id, safeAddress, observerAddress string, timelock *big.Int) (*SafeTransaction, error) {
 	if timelock == nil {
 		return nil, fmt.Errorf("invalid timelock: %d", timelock)

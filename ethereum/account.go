@@ -5,14 +5,57 @@ import (
 	"encoding/hex"
 	"fmt"
 	"math/big"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/MixinNetwork/go-safe-sdk/ethereum/abi"
 	"github.com/btcsuite/btcd/btcutil/v2/hdkeychain"
 	"github.com/ethereum/go-ethereum/accounts/abi/bind"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 )
+
+// PredictSafeAddress computes the atomic Safe address from three compressed
+// public keys and the proposal timelock in hours. It does not require an RPC.
+func PredictSafeAddress(holder, signer, observer string, hours uint16) (string, error) {
+	lock := time.Duration(hours) * time.Hour
+	if lock < TimeLockMinimum || lock > TimeLockMaximum {
+		return "", fmt.Errorf("invalid EVM timelock: %d hours", hours)
+	}
+	owners := make([]common.Address, 0, 3)
+	for _, pub := range []string{holder, signer, observer} {
+		owner, err := ParseEthereumCompressedPublicKey(pub)
+		if err != nil {
+			return "", err
+		}
+		if owner.Cmp(common.HexToAddress("0x01")) <= 0 || slices.Contains(owners, *owner) {
+			return "", fmt.Errorf("invalid Safe owner %s", owner.Hex())
+		}
+		owners = append(owners, *owner)
+	}
+	observerAddress := owners[2]
+	slices.SortFunc(owners, common.Address.Cmp)
+
+	// MultiSendCallOnly resolves a zero target to the proxy being initialized.
+	self := SafeTransaction{SafeAddress: EthereumEmptyAddress}
+	data := self.GetEnableGuradData(observerAddress.Hex(), big.NewInt(int64(hours)))
+	safeABI, err := abi.GnosisSafeMetaData.GetAbi()
+	if err != nil {
+		return "", err
+	}
+	initializer, err := safeABI.Pack("setup", owners, big.NewInt(2),
+		common.HexToAddress(EthereumMultiSendCallOnlyAddress), data,
+		common.HexToAddress(EthereumCompatibilityFallbackHandlerAddress),
+		common.Address{}, big.NewInt(0), common.Address{})
+	if err != nil {
+		return "", err
+	}
+	salt := crypto.Keccak256Hash(crypto.Keccak256(initializer), common.FromHex(predeterminedSaltNonce))
+	singleton := common.LeftPadBytes(common.FromHex(EthereumSafeL2Address), 32)
+	codeHash := crypto.Keccak256(common.FromHex(accountContractCode), singleton)
+	return crypto.CreateAddress2(common.HexToAddress(EthereumSafeProxyFactoryAddress), salt, codeHash).Hex(), nil
+}
 
 func GetSafeAccountGuard(rpc, address string) (string, error) {
 	conn, abi, err := safeInit(rpc, address)
