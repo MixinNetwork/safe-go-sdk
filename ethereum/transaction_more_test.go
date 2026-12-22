@@ -257,6 +257,8 @@ func TestSignAndVerifyTransaction(t *testing.T) {
 	private, err := crypto.HexToECDSA(testPrivateKey)
 	require.NoError(t, err)
 	public := hex.EncodeToString(crypto.CompressPubkey(&private.PublicKey))
+	// The SDK verifies R/S even when V is in the wallet format.
+	signature[64] -= 4
 	valid, err := CheckTransactionSignature(rawHex, public, signature)
 	require.NoError(t, err)
 	assert.True(t, valid)

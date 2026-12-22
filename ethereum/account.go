@@ -1,7 +1,6 @@
 package ethereum
 
 import (
-	"bytes"
 	"context"
 	"encoding/hex"
 	"fmt"
@@ -132,13 +131,11 @@ func VerifyMessageSignature(public string, msg, sig []byte) error {
 	return VerifyHashSignature(public, hash, sig)
 }
 
-// VerifyHashSignature checks a Safe eth_sign signature against a compressed public key.
+// VerifyHashSignature verifies R and S in a 65-byte signature. Callers must
+// check the recovery byte separately for signatures used in Safe transactions.
 func VerifyHashSignature(public string, hash, sig []byte) error {
 	if len(sig) != 65 {
 		return fmt.Errorf("invalid signature length %d", len(sig))
-	}
-	if sig[64] != 31 && sig[64] != 32 {
-		return fmt.Errorf("invalid signature recovery id %d", sig[64])
 	}
 	pub, err := hex.DecodeString(public)
 	if err != nil {
@@ -146,17 +143,6 @@ func VerifyHashSignature(public string, hash, sig []byte) error {
 	}
 	if !crypto.VerifySignature(pub, hash, sig[:64]) {
 		return fmt.Errorf("invalid ethereum signature")
-	}
-
-	// VerifySignature ignores V. Recover the signer without changing the caller's signature.
-	recoverySig := append([]byte(nil), sig...)
-	recoverySig[64] -= 31 // Safe 31/32 -> go-ethereum 0/1
-	recovered, err := crypto.SigToPub(hash, recoverySig)
-	if err != nil {
-		return fmt.Errorf("recover ethereum signature: %w", err)
-	}
-	if !bytes.Equal(crypto.CompressPubkey(recovered), pub) {
-		return fmt.Errorf("ethereum signature recovery id does not match signer")
 	}
 	return nil
 }

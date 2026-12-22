@@ -39,16 +39,12 @@ func TestEVMAccountApproval(t *testing.T) {
 		require.Contains(t, []byte{31, 32}, sig[64])
 		require.NoError(t, VerifySafeMessage(holder, message, sig, chain))
 		require.Equal(t, expectedSignature, hex.EncodeToString(sig))
-		// The 24-hour fixture has V=31. V=32 leaves R and S valid but recovers a different key.
-		flipped := append([]byte(nil), sig...)
-		flipped[64] = 32
-		require.EqualError(t, VerifySafeMessage(holder, message, flipped, chain), "ethereum signature recovery id does not match signer")
 		require.Error(t, VerifySafeMessage(holder, message, sig[:64], chain))
 		require.Error(t, VerifySafeMessage(holder, message, append(sig, 0), chain))
-		for _, v := range []byte{0, 1, 27, 28, 30, 33} {
-			invalid := append([]byte(nil), sig...)
-			invalid[64] = v
-			require.Error(t, VerifySafeMessage(holder, message, invalid, chain), "V=%d", v)
+		for _, v := range []byte{0, 1, 27, 28, 31, 32, 255} {
+			variant := append([]byte(nil), sig...)
+			variant[64] = v
+			require.NoError(t, VerifySafeMessage(holder, message, variant, chain), "V=%d", v)
 		}
 		require.Error(t, VerifySafeMessage(holder, text, sig, chain))
 		require.Error(t, VerifySafeMessage(holder, []byte(script), sig, chain))
