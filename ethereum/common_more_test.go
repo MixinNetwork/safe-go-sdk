@@ -142,6 +142,8 @@ func TestEthereumMessageSignatures(t *testing.T) {
 	signature, err := crypto.Sign(hash, private)
 	require.NoError(t, err)
 	public := hex.EncodeToString(crypto.CompressPubkey(&private.PublicKey))
+	assert.Error(t, VerifyHashSignature(public, hash, signature))
+	signature = ProcessSignature(signature)
 	assert.NoError(t, VerifyHashSignature(public, hash, signature))
 	assert.NoError(t, VerifyMessageSignature(public, message, signature))
 	assert.Error(t, VerifyHashSignature(public, bytes.Repeat([]byte{1}, 32), signature))
