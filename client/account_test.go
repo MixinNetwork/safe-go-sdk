@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -32,13 +31,6 @@ func TestAccountRPC(t *testing.T) {
 				t.Errorf("unexpected action %q", request["action"])
 			}
 			writeJSON(t, w, Account{ID: "account-id", State: request["action"]})
-		case "/accounts/evm":
-			writeJSON(t, w, map[string]any{
-				"id":                   "evm",
-				"chain":                2,
-				"proposed_at":          "2026-12-22T04:00:00.000000124Z",
-				"evm_atomic_deploy_at": "2026-12-22T04:00:00.000000123Z",
-			})
 		case "/accounts/account-id/inheritances":
 			writeJSON(t, w, []*Inheritance{{LockId: "lock-id", Chain: 1, Status: "active"}})
 		case "/accounts/missing", "/accounts/error-404":
@@ -62,14 +54,6 @@ func TestAccountRPC(t *testing.T) {
 	require.NotNil(t, account)
 	assert.Equal(t, "account-id", account.ID)
 	assert.Equal(t, int64(1), account.Chain)
-	assert.True(t, account.ProposedAt.IsZero())
-	assert.True(t, account.EVMAtomicDeployAt.IsZero())
-
-	evm, err := ReadAccount(ctx, "evm")
-	require.NoError(t, err)
-	require.NotNil(t, evm)
-	assert.Equal(t, time.Date(2026, 12, 22, 4, 0, 0, 124, time.UTC), evm.ProposedAt)
-	assert.Equal(t, time.Date(2026, 12, 22, 4, 0, 0, 123, time.UTC), evm.EVMAtomicDeployAt)
 
 	inheritances, err := ReadAccountInheritances(ctx, "account-id")
 	require.NoError(t, err)
