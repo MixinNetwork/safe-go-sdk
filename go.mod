@@ -1,9 +1,9 @@
 module github.com/MixinNetwork/go-safe-sdk
 
-go 1.27.4
+go 1.27.5
 
 require (
-	github.com/MixinNetwork/mixin v0.19.12
+	github.com/MixinNetwork/mixin v0.19.13
 	github.com/btcsuite/btcd v0.27.0
 	github.com/btcsuite/btcd/address/v2 v2.0.1
 	github.com/btcsuite/btcd/btcec/v2 v2.5.1
@@ -17,7 +17,7 @@ require (
 	github.com/gofrs/uuid/v5 v5.5.1
 	github.com/shopspring/decimal v1.6.0
 	github.com/stretchr/testify v1.12.1
-	golang.org/x/crypto v0.60.0
+	golang.org/x/crypto v0.61.0
 )
 
 require (
@@ -47,7 +47,7 @@ require (
 	github.com/klauspost/cpuid/v2 v2.4.2 // indirect
 	github.com/pelletier/go-toml v1.9.5 // indirect
 	github.com/supranational/blst v0.3.17 // indirect
-	github.com/zeebo/blake3 v0.2.4 // indirect
+	github.com/zeebo/blake3 v0.3.0 // indirect
 	go.mongodb.org/mongo-driver v1.17.9 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
 	go.opentelemetry.io/otel v1.46.0 // indirect
@@ -55,5 +55,5 @@ require (
 	go.opentelemetry.io/otel/trace v1.46.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/sync v0.22.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 )
