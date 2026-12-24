@@ -34,8 +34,8 @@ github.com/btcsuite/btcd/chaincfg/v2 v2.0.0 h1:M/RTtXfXA9odC1RUEOyZFXj/NXKVHPYZX
 github.com/btcsuite/btcd/chaincfg/v2 v2.0.0/go.mod h1:rHgHIXYYfn70m25a+BJ9f9z7VZAsTiDQGB2XYaippGQ=
 github.com/btcsuite/btcd/chainhash/v2 v2.0.0 h1:PMLlSloHJuEeB80XG9EjpXWNEKAZAMLl6YHZ6YsEuoA=
 github.com/btcsuite/btcd/chainhash/v2 v2.0.0/go.mod h1:mKxcZ7oGTXE7IRV+sS9hP4EVBwc/SzfNR+52IsOP9j8=
-github.com/btcsuite/btcd/psbt/v2 v2.0.1 h1:4blJToAqtpIm8wPUD21tnqo4qqiRTmcb7lub3mZlxa4=
-github.com/btcsuite/btcd/psbt/v2 v2.0.1/go.mod h1:O7URUVrhi6aC5+Qhl0vhtqo2KdltG+vRv44ecPlan+E=
+github.com/btcsuite/btcd/psbt/v2 v2.0.2 h1:rCO1vlV3YvkskQ5OC3yTWgM6BkJYrTTRnp54gag3F7A=
+github.com/btcsuite/btcd/psbt/v2 v2.0.2/go.mod h1:tUfbdNsPBurEthCFbGGZzgi2o05wnIa3A6Q+nXZ5/iI=
 github.com/btcsuite/btcd/txscript/v2 v2.0.1 h1:CtcL8D70HTWsR956TqRxkqX+EsmHulXEegjhBJwizI0=
 github.com/btcsuite/btcd/txscript/v2 v2.0.1/go.mod h1:/IYy6xXBmbI0KW6I2ohEhVXPboOUhRrZmCVDr4NfqBg=
 github.com/btcsuite/btcd/wire/v2 v2.0.2 h1:cvBEg/e6rqRTLGTw+BRajdjOKypoa0+ZLxgzfJ7rnnY=
